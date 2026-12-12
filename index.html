@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="author" content="Guido Boselli">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#14181d">
+<title>Mapa de emergencia · Gran Asunción</title>
+<meta name="description" content="Mapa colaborativo en tiempo real: reportá si tenés luz, agua y señal en tu barrio de Asunción y alrededores. Iniciativa ciudadana con datos abiertos.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Mapa de emergencia">
+<meta property="og:url" content="https://hnotariogit.github.io/mapaemergencia/">
+<meta property="og:title" content="Mapa de emergencia · Gran Asunción">
+<meta property="og:description" content="Reportá en 30 segundos si tenés luz, agua y señal en tu barrio. Mirá qué barrios están peor y dónde hay internet, carga y agua.">
+<meta property="og:image" content="https://hnotariogit.github.io/mapaemergencia/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Mapa de los barrios de Asunción pintados como un semáforo">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://hnotariogit.github.io/mapaemergencia/og.png">
+<link rel="stylesheet" href="vendor/leaflet.css">
+<style>
+/* VOICE: emergency utility, calm and legible, one hand on a phone
+   IDEA: traffic-light status board laid over the city's barrios
+   PICTURE: the map itself, barrios filled green / amber / red
+   COLOUR: near-black chrome, white sheets, semáforo colors carry meaning
+   LAYOUT: map full screen, filter row on top, two big buttons at the bottom, sheets slide up */
+:root{color-scheme:light dark;
+  --bg:light-dark(#ffffff,#171b20);--bg2:light-dark(#f2f4f6,#20252c);--ink:light-dark(#14181d,#eef1f4);
+  --mut:light-dark(#5b6570,#a3adb8);--line:light-dark(#dde2e7,#323a43);--bar:#14181d;
+  --ok:#1f9d55;--mid:#f0b400;--bad:#d7263d;--nd:#9aa3ad;--acc:#2563eb;
+  --safe-b:env(safe-area-inset-bottom,0px);--safe-t:env(safe-area-inset-top,0px)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent}
+button,select,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{position:fixed;z-index:1000;top:0;left:0;right:0;background:var(--bar);color:#fff;padding:calc(8px + var(--safe-t)) 14px 8px}
+.top{display:flex;align-items:center;gap:10px}.tl{flex:1}
+.top h1{margin:0;font-size:17px;line-height:1.2;font-weight:700}
+.info{margin-left:-6px}.clock{text-align:right;line-height:1.1;flex:none}.clock b{display:block;font-size:18px;color:#ffb3bd;font-variant-numeric:tabular-nums}.clock span{font-size:11px;color:#c9d1d9}
+.info{flex:none;display:flex;flex-direction:column;align-items:center;gap:1px;background:none;border:0;color:#fff;font-size:11px;min-width:44px;min-height:44px;justify-content:center}
+@media(max-width:430px){.city{display:none}.top{gap:6px;padding-inline:12px}.top h1{font-size:16px;white-space:nowrap}.info{min-width:40px}.info span{font-size:10.5px}}@media(max-width:360px){.top h1{font-size:15px}.clock span{display:none}}
+.live{display:flex;align-items:center;gap:6px;font-size:13px;color:#c9d1d9;margin-top:2px}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--nd);flex:none}
+.dot.on{background:#3ddc84;box-shadow:0 0 0 0 #3ddc8488;animation:pulse 2s infinite}
+@keyframes pulse{70%{box-shadow:0 0 0 7px #3ddc8400}100%{box-shadow:0 0 0 0 #3ddc8400}}
+.aviso{background:#fde8ea;color:#7a1020;font-size:13.5px;line-height:1.4;padding:8px 14px;border-bottom:1px solid #f5c2c9}
+.aviso.man{background:#e8f0fe;color:#123a7a;border-bottom-color:#c3d4f7}
+.demo{display:none;background:#fff4cc;color:#4a3800;font-size:13px;padding:5px 10px;gap:6px;align-items:center;flex-wrap:nowrap;overflow-x:auto;white-space:nowrap}
+.demo.show{display:flex}.demo>*{flex:none}
+.demo button{background:none;border:1px solid #8a6d00;border-radius:6px;padding:3px 8px;font-size:13px;color:#4a3800}
+.filters{padding:7px 10px;background:var(--bg);border-bottom:1px solid var(--line)}
+.frow{display:flex;gap:6px;align-items:center}.frow+.frow{margin-top:6px}
+.chip{flex:none;border:1px solid var(--line);background:var(--bg);border-radius:999px;padding:7px 13px;font-size:14px;min-height:36px;white-space:nowrap}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chip.sm{padding:5px 11px;min-height:32px;font-size:13px}
+.capa{flex:1 1 0;min-width:0;display:flex;align-items:center;justify-content:center;gap:5px;border:1.5px solid var(--line);background:var(--bg);color:var(--mut,#667);border-radius:10px;padding:6px 4px;font-size:13.5px;min-height:38px;white-space:nowrap}
+.capa svg{flex:none;opacity:.55}
+.capa[aria-pressed=true]{border-color:var(--acc,#2563eb);background:color-mix(in srgb,var(--acc,#2563eb) 12%,var(--bg));color:var(--acc,#2563eb);font-weight:600}
+.capa[aria-pressed=true] svg{opacity:1}
+.seg{flex:1;display:flex;background:var(--bg2,#eef0f3);border-radius:10px;padding:3px;min-width:0}
+.seg button{flex:1 1 0;min-width:0;border:0;background:none;border-radius:8px;font-size:14px;min-height:34px;color:var(--ink);padding:0 2px}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg);font-weight:600}
+.filters select{flex:none;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:10px;padding:6px 8px;font-size:14px;min-height:40px}
+#ops{display:none;overflow-x:auto;scrollbar-width:none}#ops.show{display:flex}#ops::-webkit-scrollbar{display:none}
+</style>
+<header class="top" id="top">
+  <div class="tl"><h1>Mapa de emergencia <span class="city">· Gran Asunción</span></h1>
+  <div class="live"><span class="dot" id="liveDot"></span><span id="liveTxt">Cargando…</span></div></div>
+  <div class="clock" id="clock" hidden><b id="clockH"></b><span>de corte</span></div>
+  <button class="info" id="openInfo" aria-label="Info útil y teléfonos"><svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M11 10v6M11 6.5v.5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><span>Info</span></button>
+  <button class="info" id="shareTop" aria-label="Compartir el mapa"><svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><circle cx="16" cy="5" r="2.6" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="6" cy="11" r="2.6" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="16" cy="17" r="2.6" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8.3 9.8l5.4-3.2M8.3 12.2l5.4 3.2" stroke="currentColor" stroke-width="2"/></svg><span>Compartir</span></button>
+</header>
+<div id="chrome" style="position:fixed;z-index:999;left:0;right:0">
+  <div class="aviso" id="avisoDb" hidden role="status"><b>Mucha demanda:</b> estamos ampliando el mapa y en unos minutos vuelve a mostrar datos. Si reportás ahora, tu reporte se guarda y se envía solo.</div>
+  <div class="aviso man" id="avisoMan" hidden role="status"></div>
+  <div class="demo" id="demo"><b>Prueba:</b> <span>datos solo en este equipo</span>
+    <button id="demoSeed">Datos de ejemplo</button><button id="demoClear">Borrar</button></div>
+  <nav class="filters" aria-label="Qué mostrar">
+    <div class="frow capas" role="group" aria-label="Capas del mapa">
+      <button class="capa" id="barBtn" aria-pressed="true">Barrios</button>
+      <button class="capa" id="ptsBtn" aria-pressed="false">Puntos</button>
+    </div>
+    <div class="frow">
+      <div class="seg" role="group" aria-label="Qué medir">
+        <button data-mode="general" aria-pressed="true">General</button>
+        <button data-mode="luz" aria-pressed="false">Luz</button>
+        <button data-mode="agua" aria-pressed="false">Agua</button>
+        <button data-mode="senal" aria-pressed="false">Señal</button>
+      </div>
+      <select id="win" aria-label="Período">
+        <option value="0.5">30 min</option><option value="1">1 h</option><option value="2" selected>2 h</option><option value="3">3 h</option><option value="6">6 h</option>
+        <option value="12">12 h</option><option value="24">24 h</option>
+      </select>
+    </div>
+    <div class="frow" id="ops"></div>
+  </nav>
+</div>
+
+<style>
+#map{position:fixed;inset:0;z-index:1;background:var(--bg2)}
+.leaflet-container{font:inherit}
+.leaflet-bottom{bottom:calc(74px + var(--safe-b))}.leaflet-control-attribution{font-size:11px;border-radius:6px 0 0 6px}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.85) contrast(.9)}}
+:root[data-theme=dark] .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.85) contrast(.9)}
+.blabel{background:none;border:0;box-shadow:none;color:#1b1f24;font-weight:650;font-size:12px;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 2px #fff;padding:0;display:none;white-space:nowrap}
+.blabel::before{display:none}.showlabels .blabel{display:block}
+.clabel{background:rgba(255,255,255,.82);border:0;box-shadow:0 1px 3px rgba(0,0,0,.18);border-radius:6px;color:#1b1f24;font-weight:700;font-size:11.5px;padding:2px 6px;white-space:nowrap;pointer-events:none}.clabel::before{display:none}
+.legend.hide{display:none}.legend{position:fixed;z-index:900;left:10px;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:7px 10px;font-size:12px;line-height:1.6;box-shadow:0 2px 8px #0002}
+.legend i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.legend b{display:block;font-size:12px}
+.legend i.ar{border-radius:50%;background:#fff;border:2.5px solid;width:12px;height:12px;box-sizing:border-box}
+.pin{position:fixed;z-index:950;left:50%;top:50%;transform:translate(-50%,-100%);display:none;pointer-events:none}
+.pin.show{display:block}
+.pinbar{position:fixed;z-index:960;left:10px;right:10px;bottom:calc(12px + var(--safe-b));display:none;background:var(--bg);border-radius:14px;padding:12px;box-shadow:0 6px 24px #0004}
+.pinbar.show{display:block}
+.pinbar p{margin:0 0 10px;font-size:15px}
+.pinbar .row{display:flex;gap:8px}
+.leaflet-popup-content{margin:12px 14px;font-size:14px;line-height:1.45;min-width:210px}
+.pp h3{margin:0 0 2px;font-size:16px}
+.pp .m{color:#5b6570;font-size:12.5px;margin-bottom:8px}
+.pp table{width:100%;border-collapse:collapse;font-size:13.5px}
+.pp td{padding:3px 0;border-top:1px solid #e5e8eb}
+.pp{overflow-wrap:break-word}
+.pp td{vertical-align:top}.pp td:first-child{padding-right:10px}
+.pp td:last-child{text-align:right;font-variant-numeric:tabular-nums}
+.pp .note{margin-top:8px;font-size:12.5px;color:#333;background:#f3f4f6;border-radius:6px;padding:6px 8px}
+</style>
+<div id="map" role="application" aria-label="Mapa de barrios del Gran Asunción"></div>
+<div class="legend" id="legend"></div>
+<svg class="pin" id="pin" width="38" height="50" viewBox="0 0 38 50" aria-hidden="true"><path d="M19 49C19 49 3 29 3 18a16 16 0 0 1 32 0c0 11-16 31-16 31z" fill="#2563eb" stroke="#fff" stroke-width="3"/><circle cx="19" cy="18" r="6" fill="#fff"/></svg>
+<div class="pinbar" id="pinbar">
+  <p id="pinTxt">Mové el mapa hasta que el pin quede sobre tu casa.</p>
+  <div class="row"><button class="btn ghost" id="pinCancel">Cancelar</button><button class="btn primary" id="pinOk">Confirmar ubicación</button></div>
+</div>
+
+<style>
+.dock{position:fixed;z-index:900;left:0;right:0;bottom:0;padding:10px 10px calc(10px + var(--safe-b));display:flex;gap:8px;background:linear-gradient(transparent,var(--bg) 35%)}
+.btn{border:0;border-radius:12px;min-height:50px;padding:0 16px;font-weight:650;font-size:16px;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.btn.primary{background:var(--acc);color:#fff;flex:1.5}
+.dock .btn{padding:0 10px;font-size:15px;gap:6px}
+@media(max-width:380px){.dock .btn svg{display:none}}
+.btn.ghost{background:var(--bg2);color:var(--ink);border:1px solid var(--line);flex:1}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn svg{flex:none}
+.scrim{position:fixed;inset:0;z-index:1100;background:#0006;opacity:0;pointer-events:none;transition:opacity .2s}
+.scrim.show{opacity:1;pointer-events:auto}
+.sheet{position:fixed;z-index:1200;left:0;right:0;bottom:0;max-height:88vh;max-height:88dvh;overflow-y:auto;overscroll-behavior:contain;background:var(--bg);border-radius:18px 18px 0 0;padding:6px 16px calc(18px + var(--safe-b));transform:translateY(105%);transition:transform .25s ease;box-shadow:0 -8px 30px #0003}
+.sheet.show{transform:none}
+.grab{width:42px;height:5px;border-radius:3px;background:var(--line);margin:4px auto 8px}
+.sh{display:flex;align-items:center;justify-content:space-between;gap:10px;position:sticky;top:-6px;background:var(--bg);padding:4px 0 8px;z-index:2}
+.sh h2{margin:0;font-size:20px}
+.x{width:44px;height:44px;border-radius:50%;border:0;background:var(--bg2);font-size:22px;line-height:1;flex:none}
+@media (min-width:900px){
+  .sheet{left:auto;right:12px;bottom:12px;top:auto;width:400px;border-radius:16px;max-height:calc(100vh - 150px)}
+  .dock{left:auto;right:12px;width:400px;background:none}
+}
+</style>
+<div class="dock">
+  <button class="btn ghost" id="openList"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5h14M3 10h14M3 15h9" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Resumen</button>
+  <button class="btn ghost" id="openAyuda"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 17s-7-4.3-7-9.2A3.8 3.8 0 0 1 10 5.6a3.8 3.8 0 0 1 7 2.2C17 12.7 10 17 10 17z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>Ayuda</button>
+  <button class="btn primary" id="openReport"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 18s-6-6.2-6-10.2a6 6 0 0 1 12 0C16 11.8 10 18 10 18z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="10" cy="8" r="2.2" fill="currentColor"/></svg>Reportar mi situación</button>
+</div>
+<div class="nudge" id="nudge" role="status" aria-live="polite">
+  <button class="nx" id="nudgeX" aria-label="Cerrar aviso">×</button>
+  <p id="nudgeTxt"></p>
+  <div class="nb"><button class="btn primary" id="nudgeYes"></button><button class="btn ghost" id="nudgeNo"></button></div>
+  <div class="nm" id="nudgeMsg"></div>
+</div>
+<style>
+.nudge{position:fixed;z-index:1050;left:10px;right:10px;bottom:calc(76px + var(--safe-b));background:var(--bg);border-radius:16px;padding:14px 14px 12px;box-shadow:0 8px 28px #0005;border:1px solid var(--line);transform:translateY(140%);opacity:0;transition:transform .3s ease,opacity .3s;pointer-events:none}
+.nudge.show{transform:none;opacity:1;pointer-events:auto}
+.nudge p{margin:0 34px 10px 0;font-size:16px;font-weight:600;line-height:1.35}
+.nb{display:grid;grid-template-columns:1fr 1fr;gap:8px}.nb .btn{min-height:46px;font-size:15px}
+.nx{position:absolute;top:6px;right:6px;width:40px;height:40px;border:0;background:none;font-size:22px;color:var(--mut)}
+.nm{font-size:13.5px;color:var(--mut);margin-top:6px;min-height:0}
+@media (min-width:900px){.nudge{left:auto;right:12px;width:400px}}
+</style>
+<div class="scrim" id="scrim"></div>
+
+<style>
+.loc{display:flex;align-items:center;gap:10px;background:var(--bg2);border-radius:12px;padding:12px;margin-bottom:6px}
+.loc .t{flex:1;font-size:15px}
+.loc .t small{display:block;color:var(--mut);font-size:13px}
+.locbtns{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:6px}
+.q{margin:16px 0 0}
+.q>span{display:block;font-weight:650;margin-bottom:7px}
+.yn{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.yn button,.opsel button{min-height:50px;border-radius:12px;border:2px solid var(--line);background:var(--bg);font-weight:600;font-size:16px}
+.y3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.yn button{padding:0 4px}
+.yn button[aria-pressed=true][data-v="1"]:is(.y3 *){border-color:var(--mid);background:color-mix(in srgb,var(--mid) 18%,var(--bg))}
+.yn button[aria-pressed=true][data-v="2"],.yn:not(.y3) button[aria-pressed=true][data-v="1"]{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 14%,var(--bg))}
+.yn button[aria-pressed=true][data-v="0"]{border-color:var(--bad);background:color-mix(in srgb,var(--bad) 14%,var(--bg))}
+.opsel{display:grid;grid-template-columns:repeat(auto-fit,minmax(78px,1fr));gap:8px;margin-top:8px}
+.opsel button{min-height:44px;font-size:15px}
+.opsel button[aria-pressed=true]{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 14%,var(--bg))}
+#opsel button[aria-pressed=true]{border-color:var(--opc);background:color-mix(in srgb,var(--opc) 14%,var(--bg))}
+.od{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:-1px;flex:none}
+textarea{width:100%;min-height:64px;border:1px solid var(--line);border-radius:12px;padding:10px;background:var(--bg);font-size:16px;resize:vertical}
+.cnt{font-size:12px;color:var(--mut);text-align:right}
+.desde{margin-top:10px}.dl2{font-size:14px;color:var(--mut)}
+#desdeSel{grid-template-columns:1fr}#desdeSel button{font-size:15px}
+.quick{background:var(--bg2);border-radius:14px;padding:12px;margin-bottom:14px}
+.quick h3{margin:0 0 2px;font-size:16px}.quick p{margin:0 0 10px;font-size:13px;color:var(--mut)}
+.qg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.qg button{min-height:52px;border-radius:12px;border:0;font-weight:650;font-size:15px;color:#fff;line-height:1.15;padding:4px 8px}
+.qg .good{background:var(--ok)}.qg .badb{background:var(--bad)}.qg .same{background:var(--ink);color:var(--bg);grid-column:1/-1}
+.qmsg{font-size:13.5px;margin-top:8px;min-height:18px}
+.or{font-size:13px;color:var(--mut);text-align:center;margin:4px 0 10px}
+.err{color:var(--bad);font-size:14px;min-height:20px;margin:10px 0 4px}
+.send{width:100%;margin-top:4px}
+.prev{font-size:13px;color:var(--mut);margin:0 0 6px}
+.done{text-align:center;padding:14px 4px 4px}
+.done h3{margin:8px 0 4px;font-size:20px}
+.done p{color:var(--mut);margin:0 0 16px}
+.wa{background:#1fa855;color:#fff;width:100%;text-decoration:none}
+.privacy{font-size:12.5px;color:var(--mut);margin:12px 0 0}.privacy a{color:var(--acc)}.privacy b{color:var(--ink)}
+</style>
+<section class="sheet" id="sheetReport" aria-labelledby="hReport" role="dialog" aria-modal="true">
+  <div class="grab"></div>
+  <div class="sh"><h2 id="hReport">Mi situación ahora</h2><button class="x" data-close aria-label="Cerrar">×</button></div>
+  <div class="quick" id="quick" hidden>
+    <h3>Actualización rápida</h3>
+    <p id="quickTxt"></p>
+    <div class="qg" id="qg"></div>
+    <div class="qmsg" id="qmsg" role="status"></div>
+  </div>
+  <div id="formWrap">
+    <p class="or" id="orTxt" hidden>o cambiá todo tu reporte:</p>
+    <p class="prev" id="prev"></p>
+    <div class="loc" id="locBox"><svg width="22" height="22" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 18s-6-6.2-6-10.2a6 6 0 0 1 12 0C16 11.8 10 18 10 18z" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+      <div class="t" id="locTxt">¿Dónde estás?<small>Necesitamos tu ubicación aproximada (se redondea a ~100 m)</small></div></div>
+    <div class="locbtns">
+      <button class="btn ghost" id="gpsBtn">Usar mi GPS</button>
+      <button class="btn ghost" id="pickBtn">Marcar en el mapa</button>
+    </div>
+    <div class="q"><span>¿Tenés luz?</span><div class="yn" data-q="luz"><button data-v="1" aria-pressed="false">Sí, tengo</button><button data-v="0" aria-pressed="false">No tengo</button></div>
+      <div class="desde" id="desde" hidden><div class="dl2">¿Desde cuándo estás sin luz?</div><div class="opsel" id="desdeSel"></div></div></div>
+    <div class="q"><span>¿Tenés agua?</span><div class="yn" data-q="agua"><button data-v="1" aria-pressed="false">Sí, tengo</button><button data-v="0" aria-pressed="false">No tengo</button></div></div>
+    <div class="q"><span>¿Cómo está tu señal de celular?</span><div class="yn y3" data-q="nivel"><button data-v="2" aria-pressed="false">Buena</button><button data-v="1" aria-pressed="false">Va y viene</button><button data-v="0" aria-pressed="false">Sin señal</button></div>
+      <div style="font-size:14px;color:var(--mut);margin:10px 0 0">Tu operadora:</div><div class="opsel" id="opsel" role="group" aria-label="Operadora" style="margin-top:6px"></div></div>
+    <div class="q" id="qArbol"><span>¿Hay un árbol caído en tu cuadra?</span><div class="yn arb5" data-q="arbol"><button data-v="0" aria-pressed="false" class="neu full">No hay</button><button data-v="1" aria-pressed="false" class="neu">En la vereda<small>no corta el paso</small></button><button data-v="2" aria-pressed="false" class="neu">Ocupa un carril</button><button data-v="3" aria-pressed="false" class="neu">Corta todo el paso</button><button data-v="4" aria-pressed="false" class="neu">Sobre cables</button></div>
+      <div id="arbUbic" hidden><div class="dl2" style="margin-top:12px">¿Dónde está el árbol?</div><div class="opsel ub2"><button type="button" data-u="mia" aria-pressed="true">En mi cuadra</button><button type="button" data-u="otro" aria-pressed="false">En otro lugar</button></div><small class="fotoh" id="arbUbicTxt">Se ubica en tu cuadra.</small></div>
+      <div id="fotoBox" hidden><label class="btn ghost fotob"><input type="file" id="fotoIn" accept="image/*" capture="environment" hidden><span id="fotoLbl">Agregar foto del árbol (opcional)</span></label>
+        <div id="fotoPrev" hidden><img id="fotoImg" alt="Vista previa de la foto"><button type="button" class="lk" id="fotoDel">Quitar foto</button></div>
+        <small class="fotoh">Que no se vean personas ni patentes. La foto se publica junto al árbol en el mapa.</small></div></div>
+    <div class="q"><span>Comentario <small style="font-weight:400;color:var(--mut)">(opcional · no se publica, lo leen solo los organizadores)</small></span>
+      <textarea id="nota" maxlength="140" placeholder="Ej: cable caído en la esquina, cortaron el agua a las 8…"></textarea><div class="cnt"><span id="cnt">0</span>/140</div></div>
+    <div class="err" id="err" role="alert"></div>
+    <button class="btn primary send" id="sendBtn">Enviar reporte</button>
+    <p class="privacy">Anónimo: no pedimos nombre ni teléfono y la ubicación se guarda aproximada. <a href="terminos.html" target="_blank" rel="noopener">Términos</a><br>Usá siempre el mismo navegador para actualizar (evitá el modo incógnito).<br><b>¿Emergencia? Llamá al 911.</b> Este mapa no avisa a ninguna autoridad.</p>
+  </div>
+  <div class="done" id="doneWrap" hidden>
+    <svg width="56" height="56" viewBox="0 0 56 56" aria-hidden="true"><circle cx="28" cy="28" r="26" fill="#1f9d55"/><path d="M17 29l7 7 15-16" stroke="#fff" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <h3>¡Gracias! Reporte enviado</h3>
+    <p>Volvé a reportar cuando vuelva la luz, el agua o la señal. Cuantos más vecinos reporten, más preciso es el mapa.</p>
+    <a class="btn wa" id="waBtn" href="#" target="_blank" rel="noopener">Compartir por WhatsApp</a>
+    <button class="btn ghost" style="width:100%;margin-top:8px" data-close>Ver el mapa</button>
+  </div>
+</section>
+
+<style>
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:2px 0 12px}
+.stat{background:var(--bg2);border-radius:12px;padding:10px}
+.stat b{display:block;font-size:22px;line-height:1.1;font-variant-numeric:tabular-nums}
+.stat span{font-size:12.5px;color:var(--mut)}
+.search{width:100%;border:1px solid var(--line);border-radius:12px;padding:11px 12px;background:var(--bg);font-size:16px;margin-bottom:8px}
+.charts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:8px}
+.dn{background:var(--bg2);border-radius:12px;padding:10px 6px 8px;text-align:center}
+.dn svg{width:82px;height:82px;display:block;margin:0 auto}
+.dn b{display:block;font-size:14px;margin-top:4px}
+.dn small{display:block;font-size:11.5px;color:var(--mut);line-height:1.35}
+.dn i,.cd{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:4px;vertical-align:0}
+.opc{grid-column:1/-1;background:var(--bg2);border-radius:12px;padding:10px 12px}
+.opc b{font-size:14px}
+.opr{display:grid;grid-template-columns:84px minmax(0,1fr) 34px;gap:8px;align-items:center;font-size:13px;margin-top:6px}
+.opr .sb{display:flex;height:12px;border-radius:6px;overflow:hidden;background:var(--line)}
+.opr .sb i{display:block;height:100%}
+.opr span:last-child{text-align:right;color:var(--mut);font-variant-numeric:tabular-nums}
+.prog{background:var(--bg2);border-radius:12px;padding:12px;margin-bottom:6px}
+.prog>b{font-size:15px}.pe{margin:6px 0 0;font-size:13.5px;color:var(--mut)}
+.pg{display:grid;gap:4px;margin:8px 0 10px;font-size:14px}
+.pg>div{display:grid;grid-template-columns:52px minmax(0,1fr) minmax(0,1fr);gap:6px;align-items:center}
+.pl{font-weight:650}.up{color:#1f9d55;font-weight:650;white-space:nowrap}.dn{color:#d7263d;white-space:nowrap}
+.pch{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:3px;height:96px}
+.pc{display:grid;grid-template-rows:1fr 1fr 14px;min-width:0}
+.pu,.pd{position:relative}.pu{border-bottom:1px solid var(--line)}
+.pu i,.pd i{position:absolute;left:12%;right:12%;display:block;border-radius:2px}
+.pu i{bottom:0;background:#1f9d55}.pd i{top:0;background:#d7263d}
+.pc span{font-size:10px;color:var(--mut);text-align:center;line-height:14px;white-space:nowrap}
+.pcl{display:block;margin-top:4px;font-size:11.5px;color:var(--mut)}
+.ptop{margin-top:10px;font-size:13px;color:var(--mut);display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.ptop button{border:1px solid var(--line);background:var(--bg);border-radius:999px;padding:5px 10px;font-size:13px;min-height:34px}
+.ptop b{color:#1f9d55}
+.evos{width:100%;height:auto;display:block;margin-top:6px}
+.lk{border:0;background:none;color:var(--acc);font-weight:650;padding:0;font-size:inherit;text-decoration:underline;min-height:0}
+.arb5{grid-template-columns:1fr 1fr}.arb5 .full{grid-column:1/-1}
+#qArbol .yn button{font-size:14.5px;line-height:1.15;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:4px 6px}
+#qArbol .yn button small{font-weight:400;font-size:11.5px;color:var(--mut)}
+#qArbol.hl{outline:3px solid var(--acc);outline-offset:6px;border-radius:8px;transition:outline-color .4s}
+.ub2{grid-template-columns:1fr 1fr!important}
+#fotoBox{margin-top:10px}.fotob{width:100%;cursor:pointer}
+#fotoPrev{display:flex;align-items:center;gap:12px;margin-top:8px}#fotoPrev[hidden]{display:none}
+#fotoImg{width:84px;height:84px;object-fit:cover;border-radius:10px;border:1px solid var(--line)}
+.fotoh{display:block;color:var(--mut);font-size:12.5px;margin-top:6px}
+.arb-m{position:relative;width:30px;height:30px;border-radius:50%;background:#fff;border:3px solid #1f9d55;box-shadow:0 1px 5px #0007;display:grid;place-items:center}
+.arb-m b{position:absolute;top:-8px;right:-9px;background:#14181d;color:#fff;font:700 10px/16px system-ui;min-width:16px;height:16px;border-radius:8px;padding:0 4px;text-align:center}
+.arb-m .bolt{position:absolute;bottom:-6px;right:-7px;width:15px;height:15px;border-radius:50%;background:#d7263d;display:grid;place-items:center}
+.arbt{width:100%;border-collapse:collapse;font-size:13.5px;margin-top:8px}
+.arbt th{text-align:left;font-weight:600;color:var(--mut);font-size:12px;padding:4px 4px 4px 0;border-bottom:1px solid var(--line)}
+.arbt td{padding:7px 4px 7px 0;border-bottom:1px solid var(--line)}.arbt td:not(:first-child),.arbt th:not(:first-child){text-align:right;white-space:nowrap}
+.arbt tr[data-id]{cursor:pointer}
+.gal-h{font-size:13px;font-weight:600;color:var(--mut);margin:12px 0 6px}
+.gal{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.gal button{padding:0;border:3px solid var(--line);border-radius:10px;overflow:hidden;aspect-ratio:1;background:var(--bg2)}
+.gal img{width:100%;height:100%;object-fit:cover;display:block}
+.pp .pfotos{display:flex;gap:6px;margin-top:8px}.pp .pfotos img{width:76px;height:76px;object-fit:cover;border-radius:8px;display:block}
+.yn button.neu[aria-pressed=true]{border-color:var(--acc)!important;background:color-mix(in srgb,var(--acc) 14%,var(--bg))!important}
+.lh{margin:14px 0 6px;font-size:17px}
+.ctl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+.ctl select{border:1px solid var(--line);border-radius:12px;padding:0 10px;background:var(--bg);font-size:15px;min-height:46px;margin-bottom:8px}
+.rk{list-style:none;margin:0;padding:0}
+.rk li{border-top:1px solid var(--line)}
+.rk button{width:100%;background:none;border:0;text-align:left;padding:11px 2px;display:grid;grid-template-columns:14px minmax(0,1fr) auto;gap:4px 10px;align-items:center}
+.rk .sw{width:14px;height:14px;border-radius:4px}
+.rk .nm{font-weight:600;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rk .n{font-size:12.5px;color:var(--mut);white-space:nowrap}
+.rk .bars{grid-column:2/4;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;font-size:12px;color:var(--mut)}
+.bar{height:6px;border-radius:3px;background:var(--bg2);overflow:hidden;margin-top:3px}
+.bar i{display:block;height:100%;background:var(--bad)}
+.subh{font-size:13px;color:var(--mut);margin:14px 0 4px;font-weight:600}
+</style>
+<section class="sheet" id="sheetList" aria-labelledby="hList" role="dialog" aria-modal="true">
+  <div class="grab"></div>
+  <div class="sh"><h2 id="hList">Resumen</h2><button class="x" data-close aria-label="Cerrar">×</button></div>
+  <div class="stats" id="stats"></div>
+  <p id="statsAll" style="margin:-4px 0 12px;font-size:13px;color:var(--mut)"></p>
+  <div class="charts" id="charts"></div>
+  <a class="btn primary" href="informe.html" target="_blank" rel="noopener" style="display:flex;width:100%;margin:0 0 10px;justify-content:center;text-decoration:none">Ver informe en vivo con evolución</a>
+  <div class="prog" id="evo"></div>
+  <div class="prog" id="prog"></div>
+  <div class="prog" id="arbRes" hidden></div>
+  <h3 class="lh">Barrios</h3>
+  <div class="ctl"><input class="search" id="q" type="search" placeholder="Buscar barrio…" aria-label="Buscar barrio" autocomplete="off">
+    <select id="sort" aria-label="Ordenar barrios"><option value="crit">Más críticos</option><option value="ok">Menos críticos</option><option value="n">Más reportes</option><option value="arb">Más árboles caídos</option><option value="az">A–Z</option></select></div>
+  <div class="ay-f" id="colF"><button class="chip sm" data-c="" aria-pressed="true">Todos</button><button class="chip sm" data-c="bad" aria-pressed="false"><i class="cd" style="background:#d7263d"></i>Rojo</button><button class="chip sm" data-c="mid" aria-pressed="false"><i class="cd" style="background:#f0b400"></i>Amarillo</button><button class="chip sm" data-c="ok" aria-pressed="false"><i class="cd" style="background:#1f9d55"></i>Verde</button></div>
+  <ul class="rk" id="rk"></ul>
+  <div class="subh" id="ndH"></div>
+  <ul class="rk" id="rkNd"></ul>
+  <div class="open" id="open">
+    <h3>Datos abiertos</h3>
+    <p>Iniciativa ciudadana independiente, no oficial. Todos los reportes son públicos y anónimos, con licencia libre (CC BY 4.0). Descargalos para analizarlos en Excel, QGIS o Power BI.</p>
+    <div class="dl">
+      <button class="btn ghost" data-dl="barrios-csv">Resumen por barrio <small>CSV · período elegido</small></button>
+      <button class="btn ghost" data-dl="barrios-geojson">Barrios con estado <small>GeoJSON · para QGIS</small></button>
+      <button class="btn ghost" data-dl="reportes-csv">Todos los reportes <small>CSV · historial completo</small></button>
+      <button class="btn ghost" data-dl="reportes-geojson">Todos los reportes <small>GeoJSON · historial completo</small></button>
+      <button class="btn ghost" data-dl="arboles-csv">Árboles caídos <small>CSV · por cuadra, con link a Maps</small></button>
+      <button class="btn ghost" data-dl="cambios-csv">Cambios de estado <small>CSV · últimas 24 h</small></button>
+      <button class="btn ghost" data-dl="puntos-csv">Puntos de ayuda <small>CSV · con estado actual</small></button>
+      <button class="btn ghost" data-dl="puntos-geojson">Puntos de ayuda <small>GeoJSON · para QGIS</small></button>
+    </div>
+    <p class="err" id="dlMsg" role="status" style="color:var(--mut)"></p>
+    <p class="api" id="api"></p>
+  </div>
+</section>
+<style>
+.open{margin-top:18px;border-top:2px solid var(--ink);padding-top:12px}
+.open h3{margin:0 0 4px;font-size:17px}
+.open p{font-size:13.5px;color:var(--mut);margin:0 0 10px}
+.dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px}
+.dl .btn{flex-direction:column;gap:0;font-size:14.5px;min-height:56px;padding:6px 10px;width:100%}
+.dl small{font-weight:400;font-size:12px;color:var(--mut)}
+.api code{font-size:12px;overflow-wrap:anywhere;background:var(--bg2);padding:1px 4px;border-radius:4px}
+</style>
+
+<style>
+.about{background:var(--bg2);border-radius:12px;padding:12px;font-size:14px;line-height:1.5;margin:2px 0 6px}
+.ig .about a{display:inline;background:none;color:var(--acc);padding:0;min-height:0;min-width:0;font-weight:650;text-decoration:underline;white-space:normal}
+.arbol{width:100%;justify-content:flex-start;text-align:left;background:#e8f5ec;color:#14532d;border:1px solid #b7e1c4;margin:4px 0 4px;padding:10px 12px;min-height:58px}
+.arbol span{display:flex;flex-direction:column;font-size:15px}.arbol small{font-weight:400;font-size:12.5px;color:#3f6b4f}
+.ig h3{font-size:14px;color:var(--mut);margin:16px 0 6px;font-weight:650}
+.ig ul{list-style:none;margin:0;padding:0}
+.ig li{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
+.ig .t{flex:1;font-size:15px}.ig .t small{display:block;color:var(--mut);font-size:13px}
+.ig a{flex:none;min-height:44px;min-width:44px;padding:0 14px;border-radius:12px;display:inline-flex;align-items:center;font-weight:650;text-decoration:none;background:var(--acc);color:#fff;white-space:nowrap}
+.ig a.wa2{background:#1fa855}
+.nov{margin:10px 0 12px;font-size:13.5px}.nov b{font-size:13.5px}.nov ul{list-style:none;margin:4px 0 4px;padding:0}.nov li{display:grid;grid-template-columns:42px 1fr;gap:6px;padding:3px 0;border:0;line-height:1.35}.nov li span{color:var(--mut,#667);font-variant-numeric:tabular-nums}.nov a{font-size:13px}
+.tips{margin:6px 0 0;padding-left:20px;font-size:14.5px}.tips li{margin:6px 0;display:list-item;border:0;padding:0}
+.upd{font-size:12px;color:var(--mut);margin-top:14px}
+</style>
+<section class="sheet" id="sheetInfo" aria-labelledby="hInfo" role="dialog" aria-modal="true">
+  <div class="grab"></div>
+  <div class="sh"><h2 id="hInfo">Info útil</h2><button class="x" data-close aria-label="Cerrar">×</button></div>
+  <div class="ig" id="infoBody"></div>
+</section>
+
+<style>
+.ay-m{width:34px;height:34px;border-radius:50% 50% 50% 4px;transform:rotate(-45deg);display:grid;place-items:center;border:2px solid #fff;box-shadow:0 2px 6px #0005}
+.ay-m svg{transform:rotate(45deg)}
+.ay-m.ok{background:#2563eb}.ay-m.old{background:#7c8794}.ay-m.off{background:#9aa3ad;opacity:.6}
+.tchips{display:flex;flex-wrap:wrap;gap:5px;margin:6px 0}
+.tchip{display:inline-flex;align-items:center;gap:4px;font-size:12.5px;background:#eef2ff;color:#1e3a8a;border-radius:999px;padding:2px 8px;white-space:nowrap}
+.st{font-size:12.5px;font-weight:600}.st.ok{color:#1f9d55}.st.old{color:#a16207}.st.off{color:#b91c1c}
+.pp .acts{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px}
+.pp .acts button,.pp .acts a{min-height:40px;border-radius:10px;border:0;font-weight:650;font-size:13.5px;display:flex;align-items:center;justify-content:center;text-decoration:none}
+.pp .acts .y{background:#1f9d55;color:#fff}.pp .acts .n{background:#f3f4f6;color:#b91c1c}
+.pp .acts .c{grid-column:1/-1;background:#2563eb;color:#fff}
+.pp .vmsg{font-size:12.5px;color:#555;margin-top:6px;min-height:16px}
+.pp .by{font-size:12px;color:#1f9d55;font-weight:600}
+.ay-add{width:100%;margin:2px 0 12px}
+.ay-f{display:flex;gap:6px;overflow-x:auto;padding-bottom:8px;scrollbar-width:none}
+.ay-f::-webkit-scrollbar{display:none}
+.ayl{list-style:none;margin:0;padding:0}
+.ayl li{border-top:1px solid var(--line)}
+.ayl button{width:100%;background:none;border:0;text-align:left;padding:11px 2px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px}
+.ayl .nm{font-weight:650;font-size:15px}
+.ayl .d{font-size:13px;color:var(--mut);white-space:nowrap}
+.ayl .tchips{grid-column:1/-1;margin:2px 0 0}
+.ayl .sub{grid-column:1/-1;font-size:13px;color:var(--mut)}
+.tsel{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.tsel button{min-height:48px;border-radius:12px;border:2px solid var(--line);background:var(--bg);font-weight:600;font-size:15px;display:flex;align-items:center;gap:8px;padding:0 10px;text-align:left}
+.tsel button[aria-pressed=true]{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 14%,var(--bg))}
+.fld{width:100%;border:1px solid var(--line);border-radius:12px;padding:11px 12px;background:var(--bg);font-size:16px}
+.chk{display:flex;gap:10px;align-items:flex-start;font-size:15px;margin-top:14px}
+.chk input{width:22px;height:22px;flex:none;margin:1px 0 0}
+</style>
+<section class="sheet" id="sheetAyuda" aria-labelledby="hAyuda" role="dialog" aria-modal="true">
+  <div class="grab"></div>
+  <div class="sh"><h2 id="hAyuda">Puntos de ayuda</h2><button class="x" data-close aria-label="Cerrar">×</button></div>
+  <p style="margin:0 0 10px;font-size:14px;color:var(--mut)">Locales y vecinos que ofrecen internet, carga de celulares, agua, comida y más. Confirmá si siguen activos cuando pases.</p>
+  <button class="btn primary ay-add" id="openAddPunto">Quiero ayudar: cargar mi local o punto</button>
+  <div class="ay-f" id="ayFilter"></div>
+  <ul class="ayl" id="ayList"></ul>
+</section>
+<section class="sheet" id="sheetPunto" aria-labelledby="hPunto" role="dialog" aria-modal="true">
+  <div class="grab"></div>
+  <div class="sh"><h2 id="hPunto">Cargar punto de ayuda</h2><button class="x" data-close aria-label="Cerrar">×</button></div>
+  <div id="ptForm">
+    <div class="q" style="margin-top:4px"><span>¿Qué ofrecen?</span><div class="tsel" id="ptTipos"></div></div>
+    <div class="q"><span>Nombre del lugar</span><input class="fld" id="ptNombre" maxlength="80" placeholder="Ej: Bar La Esquina, Parroquia San Roque…" autocomplete="off"></div>
+    <div class="q"><span>Ubicación</span>
+      <div class="loc" id="ptLoc"><svg width="22" height="22" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 18s-6-6.2-6-10.2a6 6 0 0 1 12 0C16 11.8 10 18 10 18z" fill="none" stroke="currentColor" stroke-width="2"/></svg><div class="t" id="ptLocTxt">Marcá dónde está el lugar</div></div>
+      <div class="locbtns"><button class="btn ghost" id="ptGps">Estoy ahí (GPS)</button><button class="btn ghost" id="ptPick">Marcar en el mapa</button></div></div>
+    <div class="q"><span>Detalles <small style="font-weight:400;color:var(--mut)">(opcional)</small></span>
+      <textarea id="ptDetalle" maxlength="300" placeholder="Ej: Starlink gratis, pedí la clave en caja. Abierto hasta las 22 h."></textarea></div>
+    <div class="q"><span>Contacto público <small style="font-weight:400;color:var(--mut)">(opcional, se muestra a todos)</small></span><input class="fld" id="ptContacto" maxlength="40" inputmode="tel" placeholder="Ej: 0981 123 456"></div>
+    <label class="chk"><input type="checkbox" id="ptResp"> <span>Soy el responsable de este lugar o tengo su permiso para publicarlo</span></label>
+    <div class="err" id="ptErr" role="alert"></div>
+    <button class="btn primary send" id="ptSend">Publicar punto</button>
+    <p class="privacy">Los puntos son públicos. Si alguien confirma que «ya no está», deja de destacarse en el mapa.</p>
+  </div>
+  <div class="done" id="ptDone" hidden>
+    <svg width="56" height="56" viewBox="0 0 56 56" aria-hidden="true"><circle cx="28" cy="28" r="26" fill="#1f9d55"/><path d="M17 29l7 7 15-16" stroke="#fff" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <h3>¡Gracias! Punto publicado</h3>
+    <p>Ya aparece en el mapa. Si cambia algo (cierran, se corta el internet), abrí el punto y tocá «Ya no está».</p>
+    <a class="btn wa" id="ptWa" href="#" target="_blank" rel="noopener">Avisar por WhatsApp</a>
+    <button class="btn ghost" style="width:100%;margin-top:8px" data-close>Ver el mapa</button>
+  </div>
+</section>
+
+<script src="config.js"></script>
+<script src="barrios.js?v=ga1"></script>
+<script src="ciudades.js?v=ga1"></script>
+<script src="vendor/leaflet.js"></script>
+<script src="vendor/supabase.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

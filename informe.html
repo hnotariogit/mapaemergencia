@@ -1,0 +1,297 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="author" content="Guido Boselli">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#14181d">
+<title>Informe en vivo · Mapa de emergencia Gran Asunción</title>
+<meta name="description" content="Cifras en vivo del mapa ciudadano de emergencia del Gran Asunción: luz, agua, señal, árboles caídos y uso del sitio, con su evolución.">
+<meta property="og:title" content="Informe en vivo · Mapa de emergencia Asunción">
+<meta property="og:description" content="Luz, agua, señal y árboles caídos según los vecinos. Se actualiza solo.">
+<meta property="og:image" content="https://hnotariogit.github.io/mapaemergencia/og.png">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png">
+<style>
+:root{color-scheme:light dark;
+  --bg:light-dark(#ffffff,#171b20);--bg2:light-dark(#f2f4f6,#20252c);--ink:light-dark(#14181d,#eef1f4);
+  --mut:light-dark(#5b6570,#a3adb8);--line:light-dark(#dde2e7,#323a43);--grey:light-dark(#b9c0c8,#4a535d);
+  --ok:#1f9d55;--bad:#d7263d;--acc:#2563eb;--okf:light-dark(#7fcf97,#2f7a4a);--badf:light-dark(#eba6ae,#8a3440)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{background:#14181d;color:#fff;padding:14px 16px 12px}
+header h1{margin:0;font-size:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}header p{margin:2px 0 0;font-size:13px;color:#c9d0d7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+header a{color:#fff}
+main{max-width:720px;margin:0 auto;padding:12px 14px 40px}
+.upd{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--mut);margin:4px 0 14px}
+.dot{width:8px;height:8px;border-radius:50%;background:#3ddc84;flex:none}.dot.off{background:var(--grey)}
+.lead{font-size:17px;font-weight:600;margin:0 0 14px;line-height:1.35}
+h2{font-size:17px;margin:26px 0 4px}
+.sub{font-size:13.5px;color:var(--mut);margin:0 0 10px}
+.kpis{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+@media(min-width:600px){.kpis.k4{grid-template-columns:repeat(4,1fr)}}
+.kpi{background:var(--bg2);border-radius:12px;padding:12px}
+.kpi b{display:block;font-size:26px;line-height:1.1;font-variant-numeric:tabular-nums}
+.kpi span{font-size:13px;color:var(--mut)}
+.kpi.acc{background:color-mix(in srgb,var(--acc) 13%,var(--bg))}.kpi.acc b{color:var(--acc)}
+.kpi.bad b{color:var(--bad)}
+.sb{display:grid;grid-template-columns:62px 1fr;gap:8px;align-items:center;margin:8px 0}
+.sb>span{font-weight:600}
+.track{display:flex;height:32px;border-radius:6px;overflow:hidden;font-size:13px;font-weight:600}
+.track i{display:flex;align-items:center;font-style:normal;padding:0 8px;white-space:nowrap;color:light-dark(#14181d,#fff)}
+.track .c{background:var(--okf)}.track .s{background:var(--badf);justify-content:flex-end;flex:1}
+.hb{display:grid;grid-template-columns:128px 1fr;gap:8px;align-items:center;margin:6px 0;font-size:14px}
+.hb .bar{display:flex;align-items:center;gap:6px}.hb .bar i{display:block;height:26px;border-radius:4px;background:var(--grey);min-width:2px}
+.hb .bar i.u{background:var(--badf)}.hb .bar b{font-variant-numeric:tabular-nums}
+.prog{height:14px;background:var(--bg2);border-radius:7px;overflow:hidden;margin:6px 0 2px}.prog i{display:block;height:100%;background:var(--ok);min-width:3px}
+.chart{width:100%;height:auto;display:block;margin:6px 0 2px}
+.chart text{font-size:11px;fill:var(--mut)}
+.leg{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--mut)}.leg i{display:inline-block;width:14px;height:3px;border-radius:2px;vertical-align:middle;margin-right:5px}
+.tap{cursor:pointer;border-radius:8px;-webkit-tap-highlight-color:transparent}.tap:hover{background:var(--bg2)}
+.tap .chev{font-size:12px;color:var(--mut);margin-left:6px}
+.rk{background:var(--bg2);border-radius:10px;padding:8px 10px;margin:4px 0 10px;font-size:14px}
+.rk h3{font-size:13.5px;margin:2px 0 6px;color:var(--mut);font-weight:600}
+.rk ol{margin:0;padding:0;list-style:none;counter-reset:r}
+.rk li{display:grid;grid-template-columns:22px 1fr auto;gap:6px;align-items:center;padding:4px 0;border-top:1px solid var(--line);counter-increment:r}
+.rk li:first-child{border-top:0}.rk li::before{content:counter(r);color:var(--mut);font-size:12.5px}
+.rk li b{font-variant-numeric:tabular-nums}.rk li small{color:var(--mut);font-size:12px;margin-left:4px}
+.note{font-size:13.5px;color:var(--mut);background:var(--bg2);border-radius:12px;padding:12px 14px;margin-top:26px}
+.note ul{margin:6px 0;padding-left:18px}
+.vacio{color:var(--mut);font-size:14px;padding:10px 0}
+.err{background:#fde8ea;color:#7a1020;border-radius:10px;padding:10px 12px;font-size:14px;margin-bottom:12px}
+.btns{display:flex;gap:8px;margin-top:16px}.btns a,.btns button{flex:1;text-align:center;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:10px;padding:11px;font-size:15px;font-weight:600;text-decoration:none;cursor:pointer}
+.btns .p{background:var(--acc);color:#fff;border-color:var(--acc)}
+footer{font-size:12.5px;color:var(--mut);text-align:center;padding:10px 14px 24px}footer a{color:inherit}
+</style>
+</head>
+<body>
+<header>
+  <h1>Informe en vivo · Gran Asunción</h1>
+  <p>Iniciativa ciudadana · <a href="./">Ver el mapa</a></p>
+</header>
+<main>
+  <div class="upd"><span class="dot off" id="dot"></span><span id="upd">Cargando…</span></div>
+  <div class="err" id="err" hidden></div>
+  <div id="app"></div>
+  <div class="btns"><a class="p" href="./">Ver el mapa</a><button id="share">Compartir</button></div>
+  <div class="note">
+    <b>Cómo leer estos datos</b>
+    <ul>
+      <li>Son reportes anónimos de vecinos, sin verificar. Cada "vecino" es un celular o navegador. "Actualizaciones" son las veces que un vecino volvió a confirmar o cambió su estado (incluye "sigo igual").</li>
+      <li>Luz, agua y señal: último reporte de cada vecino en las últimas 24 h. La evolución muestra el % de reportes de cada hora.</li>
+      <li>Árboles: la cifra principal cuenta zonas de ~100 m donde 2 o más vecinos distintos reportaron un árbol caído. Los reportes sin depurar pueden repetir el mismo árbol y no se dan de baja solos cuando se levanta: solo si un vecino lo marca.</li>
+      <li>Uso del sitio: cuenta navegadores, sin cookies de terceros ni IP. "Conectadas" = con el mapa abierto en pantalla en esos 5 minutos.</li>
+    </ul>
+    Se actualiza solo cada 5 minutos. Datos abiertos y código en <a id="repo" href="https://github.com/hnotariogit/mapaemergencia">GitHub</a>.
+  </div>
+</main>
+<footer>Iniciativa ciudadana, no oficial · <a href="terminos.html">Términos</a> · Emergencias: 911</footer>
+<script src="config.js"></script>
+<script src="barrios.js?v=ga1"></script>
+<script>
+(() => {
+  const C = window.CONFIG || {};
+  const DEMO = !(C.SUPABASE_URL && C.SUPABASE_ANON_KEY);
+  if (C.REPO_URL) document.getElementById("repo").href = C.REPO_URL;
+  const $ = (s) => document.querySelector(s);
+  const nf = (v) => (v == null ? "–" : Number(v).toLocaleString("es-PY"));
+  const pf = (v, d = 1) => (v == null ? "–" : Number(v).toLocaleString("es-PY", { minimumFractionDigits: d, maximumFractionDigits: d }) + "%");
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  // "2026-12-11T16:00" (hora de Paraguay) → partes
+  const hp = (h) => { const m = /(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d)/.exec(h || ""); return m ? { d: m[3] + "/" + m[2], h: +m[4], mi: m[5], k: m[0] } : null; };
+  const NOMBRE = {}; try { for (const f of window.BARRIOS.features) NOMBRE[f.properties.id] = f.properties.nombre + (f.properties.ciudad && f.properties.ciudad !== "Asunción" ? " · " + f.properties.ciudad : ""); } catch (e) {}
+  let abierto = null; // ranking desplegado
+  function ranking(D, k) {
+    if (k === "arb") {
+      const L = (D.barrios_arb || []).filter((b) => NOMBRE[b.id]).sort((a, b) => b.u - a.u || b.v - a.v).slice(0, 10);
+      if (!L.length) return '<div class="rk">Todavía no hay árboles con barrio identificado.</div>';
+      const conf = D.arboles && D.arboles.conf_niv;
+      return `<div class="rk"><h3>${conf ? "Barrios con más árboles urgentes confirmados" : "Barrios con más reportes de árboles urgentes (sin depurar)"}</h3><ol>${L.map((b) => `<li><span>${esc(NOMBRE[b.id])}</span><span><b style="color:var(--bad)">${nf(b.u)}</b><small>urgentes de ${nf(b.v)}${conf ? " confirmados" : ""}</small></span></li>`).join("")}</ol></div>`;
+    }
+    const t = { l: "luz", a: "agua", s: "señal" }[k];
+    const L = (D.barrios || []).filter((b) => NOMBRE[b.id]).sort((a, b) => b[k] - a[k] || b.n - a.n).slice(0, 10);
+    if (!L.length) return '<div class="rk">Todavía no hay barrios con 3 reportes o más.</div>';
+    return `<div class="rk"><h3>Barrios con más vecinos sin ${t} (mínimo 3 reportes)</h3><ol>${L.map((b) => `<li><span>${esc(NOMBRE[b.id])}</span><span><b>${nf(b[k])}%</b><small>de ${nf(b.n)}</small></span></li>`).join("")}</ol></div>`;
+  }
+  const hlab = (h) => { const p = hp(h); return p ? `${p.d} ${p.h}:00` : ""; };
+
+  /* ---------- gráfico de series por hora (SVG) ---------- */
+  // series: [{vals:[...], color, fill?:bool, bars?:bool}] sobre las mismas horas
+  function chart(horas, series, o = {}) {
+    if (horas.length < 2) return '<div class="vacio">Todavía no hay suficientes horas para graficar.</div>';
+    const all = series.flatMap((s) => s.vals).filter((v) => v != null);
+    const ymax = o.ymax || Math.max(1, ...all) * 1.1;
+    // margen izquierdo según el número más largo del eje (ej. "12.000%")
+    const ylab = nf(Math.round(ymax)) + (o.unit || "");
+    const W = 420, H = o.h || 170, L = Math.max(30, 12 + ylab.length * 6.6), R = 8, T = 10, B = 26, n = horas.length;
+    const x = (i) => L + (n === 1 ? 0 : (i / (n - 1)) * (W - L - R));
+    const y = (v) => T + (1 - v / ymax) * (H - T - B);
+    const nice = (m) => { const e = Math.pow(10, Math.floor(Math.log10(m))); const f = m / e; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * e; };
+    const step = o.ymax === 100 ? 25 : nice(ymax / 4);
+    let g = "";
+    for (let v = 0; v <= ymax + 1e-9; v += step) g += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)" stroke-width="1"/><text x="${L - 5}" y="${y(v) + 4}" text-anchor="end">${nf(Math.round(v))}${o.unit || ""}</text>`;
+    // marcas de día (medianoche) y etiquetas espaciadas
+    const every = Math.max(1, Math.ceil(n / 6));
+    horas.forEach((h, i) => {
+      const p = hp(h); if (!p) return;
+      if (p.h === 0 && i > 0) g += `<line x1="${x(i)}" x2="${x(i)}" y1="${T}" y2="${H - B}" stroke="var(--grey)" stroke-dasharray="2 3"/>`;
+      if (i % every === 0) g += `<text x="${x(i)}" y="${H - 8}" text-anchor="middle">${p.h === 0 || i === 0 ? p.d + " " : ""}${p.h}h</text>`;
+    });
+    for (const s of series) {
+      if (s.bars) {
+        const bw = Math.max(1.5, ((W - L - R) / n) * 0.7);
+        s.vals.forEach((v, i) => { if (v) g += `<rect x="${x(i) - bw / 2}" y="${y(v)}" width="${bw}" height="${H - B - y(v)}" fill="${s.color}" rx="1"><title>${esc(hlab(horas[i]))}: ${nf(v)}${o.unit || ""}</title></rect>`; });
+        continue;
+      }
+      const pts = s.vals.map((v, i) => (v == null ? null : [x(i), y(v)])).filter(Boolean);
+      if (!pts.length) continue;
+      const d = pts.map((p, i) => (i ? "L" : "M") + p[0].toFixed(1) + " " + p[1].toFixed(1)).join("");
+      if (s.fill) g += `<path d="${d}L${pts.at(-1)[0]} ${H - B}L${pts[0][0]} ${H - B}Z" fill="${s.color}" opacity=".12"/>`;
+      g += `<path d="${d}" fill="none" stroke="${s.color}" stroke-width="2.2" stroke-linejoin="round"/>`;
+      const last = pts.at(-1), lv = s.vals.filter((v) => v != null).at(-1);
+      g += `<circle cx="${last[0]}" cy="${last[1]}" r="3.5" fill="${s.color}"/>`;
+      if (s.label !== false) g += `<text x="${Math.min(last[0], W - R - 2)}" y="${last[1] - 8}" text-anchor="end" style="fill:${s.color};font-weight:700;font-size:12px;paint-order:stroke;stroke:var(--bg);stroke-width:4px">${nf(lv)}${o.unit || ""}</text>`;
+    }
+    return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(o.aria || "")}">${g}</svg>`;
+  }
+
+  // completa horas vacías para que el eje sea continuo
+  function horasCompletas(lista) {
+    if (!lista.length) return [];
+    const a = hp(lista[0].h), b = hp(lista.at(-1).h); if (!a || !b) return lista.map((r) => r.h);
+    const t0 = Date.parse(lista[0].h + ":00Z"), t1 = Date.parse(lista.at(-1).h + ":00Z"), out = [];
+    for (let t = t0; t <= t1; t += 3600e3) out.push(new Date(t).toISOString().slice(0, 13) + ":00");
+    return out;
+  }
+
+  function render(D) {
+    const A = D.arboles || {}, U = D.uso || {};
+    const sinLuz = D.luz == null ? null : 100 - D.luz;
+    const urg = (A.n3 || 0) + (A.n4 || 0);
+    const CONF = A.confirmados != null;   // parche 9: árboles confirmados por 2 o más vecinos
+    const arbTop = CONF ? A.confirmados : A.vigentes;
+    let h = "";
+    h += `<p class="lead">${nf(D.vecinos)} vecinos reportaron su situación${sinLuz != null ? `: ${pf(sinLuz, 0).replace(",0", "")} sigue sin luz` : ""}${arbTop != null ? CONF ? ` y hay árboles caídos confirmados en ${nf(arbTop)} puntos de la ciudad` : ` y hay ${nf(arbTop)} árboles caídos sin levantar` : ""}.</p>`;
+    h += `<div class="kpis k4">
+      <div class="kpi acc"><b>${nf(D.vecinos)}</b><span>vecinos reportaron</span></div>
+      <div class="kpi"><b>${nf(Math.max(0, (D.reportes || 0) - (D.vecinos || 0)))}</b><span>actualizaciones</span></div>
+      <div class="kpi bad"><b>${pf(sinLuz, 1)}</b><span>sin luz</span></div>
+      <div class="kpi"><b>${nf(arbTop)}</b><span>${CONF ? "árboles caídos confirmados" : "árboles caídos"}</span></div></div>`;
+
+    // servicios
+    h += `<h2>Servicios ahora</h2><p class="sub">${nf(D.activos24)} vecinos con reporte en las últimas 24 h · verde: con servicio · rojo: sin servicio</p>`;
+    for (const [k, t, rk] of [["luz", "Luz", "l"], ["agua", "Agua", "a"], ["senal", "Señal", "s"]]) {
+      const v = D[k]; if (v == null) continue;
+      h += `<div class="sb tap" data-rk="${rk}" role="button" tabindex="0" aria-expanded="${abierto === rk}"><span>${t}<span class="chev">${abierto === rk ? "▲" : "▼"}</span></span><div class="track"><i class="c" style="width:${v}%">${v >= 12 ? pf(v) : ""}</i><i class="s">${100 - v >= 12 ? pf(100 - v) : ""}</i></div></div>`;
+      if (abierto === rk) h += ranking(D, rk);
+    }
+    h += `<p class="sub" style="margin:2px 0 0">Tocá una barra para ver el ranking de barrios.</p>`;
+    h += `<p class="sub" style="margin-top:8px">La luz volvió en <b>${nf(D.luz_volvio)}</b> casos y se volvió a cortar en <b>${nf(D.recortes)}</b>.</p>`;
+
+    // evolución
+    const S = D.serie || [], horas = horasCompletas(S), byH = Object.fromEntries(S.map((r) => [r.h, r]));
+    const get = (k) => horas.map((hh) => (byH[hh] ? byH[hh][k] : null));
+    h += `<h2>Evolución de la luz</h2><p class="sub">% de los reportes de cada hora que dicen tener luz</p>`;
+    h += chart(horas, [{ vals: get("luz"), color: "var(--acc)", fill: true }], { ymax: 100, unit: "%", aria: "Porcentaje de reportes con luz por hora" });
+    h += `<h2>Reportes por hora</h2><p class="sub">Reportes nuevos y actualizaciones${D.pico_hora ? ` · pico: ${nf(D.pico_hora.n)} a las ${hlab(D.pico_hora.h)}` : ""}</p>`;
+    h += chart(horas, [{ vals: horas.map((hh) => (byH[hh] ? byH[hh].n : 0)), color: "var(--grey)", bars: true }], { aria: "Reportes por hora" });
+
+    // árboles
+    if (CONF) {
+      h += `<h2>Árboles caídos</h2><div class="kpis"><div class="kpi acc"><b>${nf(A.confirmados)}</b><span>puntos con árbol confirmado por 2 o más vecinos</span></div><div class="kpi bad"><b>${nf(A.conf_urg)}</b><span>de ellos urgentes (sobre cables o cortan el paso)</span></div></div>`;
+      h += `<p class="sub" style="margin-top:12px">${A.conf_niv ? "Puntos confirmados según su nivel más urgente:" : `Reportes vigentes sin depurar: ${nf(A.vigentes)}, en ${nf(A.cuadras)} zonas de ~100 m. Pueden incluir el mismo árbol reportado por varios vecinos o árboles ya levantados. Por nivel de urgencia:`}</p>`;
+    } else h += `<h2>Árboles caídos</h2><p class="sub">${nf(A.vigentes)} reportes sin levantar en ${nf(A.cuadras)} zonas de ~100 m · <b style="color:var(--bad)">${nf(urg)} urgentes</b> (sobre cables o cortan el paso)</p>`;
+    const NV = (CONF && A.conf_niv) ? A.conf_niv : A;   // con el parche 10, las barras suman los confirmados
+    const niveles = [["Sobre cables", NV.n4, true], ["Corta todo el paso", NV.n3, true], ["Ocupa un carril", NV.n2, false], ["En la vereda", NV.n1, false]];
+    const mx = Math.max(1, ...niveles.map((x) => x[1] || 0));
+    h += `<div class="tap" data-rk="arb" role="button" tabindex="0" aria-expanded="${abierto === "arb"}">`;
+    for (const [t, v, u] of niveles) h += `<div class="hb"><span>${t}</span><div class="bar"><i class="${u ? "u" : ""}" style="width:${((v || 0) / mx) * 78}%"></i><b>${nf(v)}</b></div></div>`;
+    h += `<p class="sub" style="margin:2px 0 0">${abierto === "arb" ? "▲ Ocultar" : "▼ Tocá para ver"} los barrios con más árboles urgentes${A.conf_niv ? " confirmados" : ""}</p></div>`;
+    if (abierto === "arb") h += ranking(D, "arb");
+    if (CONF && A.conf_niv) h += `<p class="sub" style="margin-top:10px">Reportes vigentes sin depurar: ${nf(A.vigentes)}, en ${nf(A.cuadras)} zonas de ~100 m. Pueden repetir el mismo árbol o incluir árboles ya levantados.</p>`;
+    h += `<p class="sub" style="margin:14px 0 0">Los vecinos marcaron <b style="color:var(--ok)">${nf(A.levantados)}</b> árboles como levantados. Es un piso: muchos se levantan sin que nadie lo actualice en el mapa.</p>`;
+    if (A.fotos) h += `<p class="sub">${nf(A.fotos)} fotos de árboles subidas por vecinos.</p>`;
+
+    // uso del sitio
+    h += `<h2>Uso del sitio</h2>`;
+    if (!U.personas) h += `<div class="vacio">El contador de visitas empezó hace poco: todavía no hay datos.</div>`;
+    else {
+      const conv = U.personas ? Math.round((U.reportaron / U.personas) * 100) : null;
+      h += `<p class="sub">Desde ${hlab(String(U.desde || "").slice(0, 16))} · personas = celulares o navegadores distintos</p>`;
+      h += `<div class="kpis k4">
+        <div class="kpi acc"><b>${nf(U.ahora)}</b><span>conectadas ahora</span></div>
+        <div class="kpi"><b>${nf(U.pico && U.pico.n)}</b><span>pico en simultáneo${U.pico ? ` (${hlab(U.pico.t.slice(0, 13) + ":00").replace(":00", ":" + U.pico.t.slice(14, 16))})` : ""}</span></div>
+        <div class="kpi"><b>${nf(U.personas)}</b><span>personas entraron</span></div>
+        <div class="kpi"><b>${nf(U.volvieron)}</b><span>volvieron a entrar</span></div></div>`;
+      h += `<p class="sub" style="margin-top:10px">${nf(U.p24)} personas en las últimas 24 h · ${nf(U.visitas)} visitas · ${nf(U.otro_dia)} volvieron otro día${conv != null ? ` · ${conv} de cada 100 que entran también reportan` : ""}.</p>`;
+      const US = U.serie || [], uh = horasCompletas(US), ub = Object.fromEntries(US.map((r) => [r.h, r.p]));
+      h += `<p class="sub" style="margin-top:12px">Personas conectadas al mismo tiempo (pico de cada hora)</p>`;
+      h += chart(uh, [{ vals: uh.map((x) => ub[x] ?? 0), color: "var(--acc)", fill: true }], { aria: "Personas conectadas en simultáneo por hora" });
+    }
+    $("#app").innerHTML = h;
+  }
+
+  const toggle = (el) => { const k = el.dataset.rk; abierto = abierto === k ? null : k; const y = el.getBoundingClientRect().top; render(last); const n = document.querySelector(`[data-rk="${k}"]`); if (n) scrollBy(0, n.getBoundingClientRect().top - y); };
+  $("#app").addEventListener("click", (e) => { const el = e.target.closest("[data-rk]"); if (el && last) toggle(el); });
+  $("#app").addEventListener("keydown", (e) => { const el = e.target.closest("[data-rk]"); if (el && last && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); toggle(el); } });
+
+  /* ---------- datos ---------- */
+  let last = null, actualizado = null;
+  async function cargar() {
+    try {
+      let D;
+      if (DEMO) D = demo();
+      else {
+        const r = await fetch(C.SUPABASE_URL.replace(/\/$/, "") + "/rest/v1/rpc/informe", {
+          method: "POST", headers: { apikey: C.SUPABASE_ANON_KEY, Authorization: "Bearer " + C.SUPABASE_ANON_KEY, "Content-Type": "application/json" }, body: "{}" });
+        if (!r.ok) throw new Error("HTTP " + r.status);
+        D = await r.json();
+      }
+      if (!D || D.vecinos == null) throw new Error("vacío");
+      last = D; actualizado = D.actualizado ? new Date(D.actualizado) : new Date();
+      render(D); $("#err").hidden = true; $("#dot").classList.remove("off"); reloj();
+    } catch (e) {
+      console.error(e);
+      if (!last) { $("#err").hidden = false; $("#err").textContent = "No se pudo cargar el informe. Se reintenta solo en un minuto."; }
+      $("#dot").classList.add("off"); setTimeout(cargar, 60000);
+    }
+  }
+  function reloj() {
+    if (!actualizado) return;
+    const m = Math.max(0, Math.round((Date.now() - actualizado) / 60000));
+    $("#upd").textContent = `Actualizado ${m < 1 ? "recién" : "hace " + m + " min"} (${actualizado.toLocaleTimeString("es-PY", { hour: "2-digit", minute: "2-digit" })}) · se actualiza solo${DEMO ? " · DATOS DE PRUEBA" : ""}`;
+  }
+  setInterval(reloj, 30000);
+  setInterval(() => { if (document.visibilityState === "visible") cargar(); }, 5 * 60000);
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && actualizado && Date.now() - actualizado > 5 * 60000) cargar(); });
+  cargar();
+
+  $("#share").addEventListener("click", async () => {
+    const url = location.href.split("#")[0];
+    const D = last || {}, A = D.arboles || {};
+    const t = `Informe en vivo del mapa de emergencia del Gran Asunción: ${nf(D.vecinos)} vecinos reportaron${D.luz != null ? `, ${pf(100 - D.luz, 0)} sigue sin luz` : ""}${A.vigentes != null ? ` y hay ${nf(A.vigentes)} árboles caídos` : ""}.`;
+    if (navigator.share) { try { await navigator.share({ title: document.title, text: t, url }); } catch (e) {} }
+    else location.href = "https://wa.me/?text=" + encodeURIComponent(t + " " + url);
+  });
+
+  /* ---------- datos de prueba (solo sin Supabase) ---------- */
+  function demo() {
+    const ids = Object.keys(NOMBRE);
+    const serie = [], us = [], now = new Date(); now.setMinutes(0, 0, 0);
+    for (let i = 36; i >= 0; i--) {
+      const d = new Date(now - i * 3600e3 - 3 * 3600e3), h = d.toISOString().slice(0, 13) + ":00";
+      const base = Math.max(5, Math.round(400 * Math.exp(-Math.pow((i - 26) / 6, 2)) + 60 + 30 * Math.sin(i)));
+      serie.push({ h, n: base, luz: Math.min(60, 12 + (36 - i) * 0.6 + 3 * Math.sin(i * 0.7)), an: Math.round(base / 14), al: i < 10 ? Math.round(Math.random() * 3) : 0 });
+      us.push({ h, p: Math.round(base * 2.2) });
+    }
+    return { vecinos: 12566, reportes: 15025, actualizaron: 1627, pico_hora: { h: serie[10].h, n: 5214 }, activos24: 12566, luz: 28.1, agua: 75.5, senal: 58.9, luz_volvio: 84, recortes: 75,
+      arboles: { reportados: 1096, levantados: 5, vigentes: 1090, cuadras: 985, n1: 396, n2: 145, n3: 163, n4: 386, fotos: 22 }, serie,
+      uso: { desde: serie[0].h, personas: 18450, nuevas: 9100, volvieron: 7300, otro_dia: 2100, visitas: 41200, reportaron: 9800, ahora: 640, p24: 15200, pico: { n: 2140, t: serie[10].h.slice(0, 13) + ":40" }, serie: us },
+      barrios: ids.slice(0, 40).map((id, i) => ({ id, n: 3 + (i * 7) % 60, l: 40 + (i * 13) % 60, a: (i * 11) % 50, s: (i * 17) % 70 })),
+      barrios_arb: ids.slice(10, 40).map((id, i) => ({ id, v: 5 + (i * 7) % 40, u: (i * 5) % 20 })),
+      actualizado: new Date().toISOString() };
+  }
+})();
+</script>
+</body>
+</html>
