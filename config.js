@@ -9,9 +9,9 @@
 //  (Project Settings → API) y volvé a subir la carpeta.
 
 window.CONFIG = {
-  SUPABASE_URL: "",
-  // clave "anon public" (es pública por diseño; la seguridad está en las reglas de supabase.sql)
-  SUPABASE_ANON_KEY: "",
+  SUPABASE_URL: "https://izuvvevagwnwplcvwbpm.supabase.co",
+  // clave publicable "sb_publishable_…" o la vieja "anon" (es pública por diseño; la seguridad está en las reglas de supabase.sql)
+  SUPABASE_ANON_KEY: "sb_publishable_6NimzHqqD9AxS3Vj5ZPWsg__ZvP0O95",
 
   // Aviso manual arriba del mapa (dejá "" para no mostrar nada). Ej: "ANDE informa: 60% repuesto en zona sur"
   AVISO: "",

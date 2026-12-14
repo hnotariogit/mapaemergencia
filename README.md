@@ -1,5 +1,5 @@
 > **Copia (fork) de [guidoboselli/mapaemergencia](https://github.com/guidoboselli/mapaemergencia)**, licencia MIT, código de Guido Boselli. No es el sitio oficial mapaemergencia.org.
-> Esta copia corre en **modo prueba** (sin base de datos): los reportes quedan solo en el navegador. Para activarla, ver TECNICO.md → Instalar desde cero, con un proyecto de Supabase propio.
+> Esta copia usa su propio proyecto de Supabase (región São Paulo), creado con `instalar.sql`. Los datos son de esta copia, no del sitio oficial.
 > El resto de este README es el original: las cifras y los enlaces son del sitio oficial.
 
 # Mapa de emergencia · Gran Asunción
