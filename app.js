@@ -1289,7 +1289,7 @@ function renderInfo() {
   const arbol = C.ARBOLES_WA ? `<button class="btn arbol" id="arbolBtn"><svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><path d="M11 20v-6M11 14c-4 0-6-2.5-6-5.2C5 6 7.6 3 11 3s6 3 6 5.8C17 11.5 15 14 11 14z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span>¿Árbol caído? Avisá a la Municipalidad<small>Marcás el lugar y se abre WhatsApp con la ubicación</small></span></button>` : "";
   const nov = (C.NOVEDADES || []).slice(0, 2);
   const novs = nov.length ? `<div class="nov"><b>Novedades</b><ul>${nov.map((n) => `<li><span>${esc(n.fecha)}</span>${esc(n.texto)}</li>`).join("")}</ul>${REPO ? `<a href="${esc(REPO.replace(/\/$/, ""))}/blob/main/CHANGELOG.md" target="_blank" rel="noopener">Ver todas las actualizaciones</a>` : ""}</div>` : "";
-  $("#infoBody").innerHTML = about + novs + arbol + groups + tips + `<p class="upd">Números verificados el 11/12/2026. Si algo cambió, avisá a quien administra este mapa.</p>`;
+  $("#infoBody").innerHTML = about + novs + arbol + groups + tips + (C.INFO_VERIFICADO ? `<p class="upd">Números verificados el ${esc(C.INFO_VERIFICADO)}. Si algo cambió, avisá a quien administra este mapa.</p>` : "");
 }
 renderInfo();
 const PICK_ARBOL = { sheet: "#sheetInfo", done: (c) => {
@@ -1334,7 +1334,10 @@ const localIso = (iso) => { const d = new Date(iso), p = (n) => String(n).padSta
 // pseudónimo estable por dispositivo: permite contar reportes únicos sin exponer el id original
 const pseudo = (id) => { let h = 2166136261; for (const c of String(id)) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return "r" + (h >>> 0).toString(36); };
 function csv(rows) {
-  const cell = (v) => { const s = v == null ? "" : String(v); return /[";\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+  const cell = (v) => { let s = v == null ? "" : String(v);
+    // texto que empieza con = + - @ (o tab/CR) Excel lo ejecuta como fórmula: se antepone una comilla. Los números negativos (lat/lng) quedan igual.
+    if (/^[=+\-@\t\r]/.test(s) && !/^-?\d+(\.\d+)?$/.test(s)) s = "'" + s;
+    return /[";\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
   // punto y coma + BOM: Excel en español lo abre directo con acentos correctos
   return "﻿" + rows.map((r) => r.map(cell).join(";")).join("\r\n");
 }

@@ -62,6 +62,8 @@ window.CONFIG = {
 
   // Info útil — editá libremente. tel: número para llamar · wa: número de WhatsApp · url: enlace
   // Números de la Municipalidad confirmados como oficiales el 11/12/2026. Revisá y actualizá a medida que las autoridades informen.
+  // Fecha en que se verificaron los teléfonos de INFO (se muestra al pie de Info; "" para ocultarla)
+  INFO_VERIFICADO: "11/12/2026",
   INFO: [
     { titulo: "Emergencias", items: [
       { nombre: "Emergencias (policía, bomberos, ambulancia)", tel: "911" },
